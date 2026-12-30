@@ -29,11 +29,16 @@ const SHIFTS=[[630,810],[990,1260]];
 
 const $=i=>document.getElementById(i);
 SERVICES.forEach((s,k)=>{$("list").insertAdjacentHTML("beforeend",`<div class="s"><div><b>${s.name}</b><span>${s.price}</span><small> | ${s.min} دقیقه</small></div></div>`);$("sv").add(new Option(s.name))});
-for(let i=0;i<21;i++){const x=new Date();x.setDate(x.getDate()+i);$("d").add(new Option(x.toLocaleDateString("fa-IR-u-ca-persian-nu-latn",{weekday:"long",day:"numeric",month:"long"})))}
+const num=s=>+s.replace(/[۰-۹]/g,c=>"۰۱۲۳۴۵۶۷۸۹".indexOf(c));
+const key=x=>{const P=new Intl.DateTimeFormat("en-US-u-ca-persian",{month:"numeric",day:"numeric"}).formatToParts(x);return +P.find(p=>p.type==="month").value+"/"+ +P.find(p=>p.type==="day").value};
+let BUSY=[];
+function parseBusy(txt){return txt.split("\n").map(l=>{const r=l.trim().match(/^([\d۰-۹]+)\/([\d۰-۹]+)\s+(?:([\d۰-۹]+):([\d۰-۹]+)(?:\s+([\d۰-۹]+))?|(تعطیل))$/);return r&&{d:num(r[1])+"/"+num(r[2]),all:!!r[6],s:r[3]?num(r[3])*60+num(r[4]):0,m:r[5]?num(r[5]):30}}).filter(Boolean)}
+for(let i=0;i<21;i++){const x=new Date();x.setDate(x.getDate()+i);const o=new Option(x.toLocaleDateString("fa-IR-u-ca-persian-nu-latn",{weekday:"long",day:"numeric",month:"long"}));o.dataset.k=key(x);$("d").add(o)}
 function times(){const m=SERVICES[$("sv").selectedIndex].min,now=new Date(),today=$("d").value===now.toLocaleDateString("fa-IR-u-ca-persian-nu-latn",{weekday:"long",day:"numeric",month:"long"});$("h").length=0;
-for(const [a,b] of ($("d").value.includes("جمعه")?[[630,840]]:SHIFTS))for(let t=a;t+m<=b;t+=30){if(today&&t<=now.getHours()*60+now.getMinutes())continue;const x=String(t/60|0).padStart(2,"0")+":"+String(t%60).padStart(2,"0");$("h").add(new Option(x))}
-if(!$("h").length){const o=new Option("امروز وقت خالی نیست، روز دیگری انتخاب کنید","");$("h").add(o)}}
+for(const [a,b] of ($("d").value.includes("جمعه")?[[630,840]]:SHIFTS))for(let t=a;t+m<=b;t+=30){if(today&&t<=now.getHours()*60+now.getMinutes())continue;const k=$("d").selectedOptions[0].dataset.k;if(BUSY.some(b=>b.d===k&&(b.all||(t<b.s+b.m&&t+m>b.s))))continue;const x=String(t/60|0).padStart(2,"0")+":"+String(t%60).padStart(2,"0");$("h").add(new Option(x))}
+if(!$("h").length){const o=new Option("این روز وقت خالی نیست، روز دیگری انتخاب کنید","");$("h").add(o)}}
 $("h").required=true;$("sv").onchange=$("d").onchange=times;times();
+fetch("busy.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{BUSY=parseBusy(t);times()}).catch(()=>{});
 $("pay").textContent=(INFO.card||"برای پیش‌پرداخت، شماره کارت را در واتساپ بگیرید.")+" بعد از واریز، عکس رسید را بفرستید.";
 $("ad").textContent=INFO.address+" | "+INFO.hours;
 $("ig").href="https://instagram.com/"+INFO.instagram;$("wa").href="https://wa.me/"+INFO.whatsapp;$("tel").href="tel:"+INFO.phone;
